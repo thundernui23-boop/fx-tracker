@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Smart FX Tracker | อัตราแลกเปลี่ยน</title>
+<meta name="theme-color" content="#0EA5E9">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="FX Tracker">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Mitr:wght@200;300;400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+  :root{
+    --bg:#0F172A; --card:#1E293B; --card2:#273449; --text:#E2E8F0; --muted:#94A3B8;
+    --up:#22C55E; --down:#EF4444; --accent:#38BDF8; --accent2:#818CF8; --border:#334155;
+    --r:16px; --rs:10px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;font-family:'Mitr',sans-serif;-webkit-tap-highlight-color:transparent}
+  body{background:var(--bg);color:var(--text);min-height:100vh;padding-bottom:24px}
+  .wrap{max-width:480px;margin:0 auto;padding:14px}
+  .head{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+  .title{font-size:20px;font-weight:600;background:linear-gradient(135deg,#38BDF8,#818CF8);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+  .sub{font-size:11px;color:var(--muted);margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .btn{background:var(--card2);color:var(--text);border:1px solid var(--border);border-radius:999px;padding:6px 12px;font-size:12px;cursor:pointer}
+  .btn:active{transform:scale(.97)}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:12px 14px;margin-bottom:10px}
+  .rate-row{display:flex;align-items:center;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--border)}
+  .rate-row:last-child{border-bottom:none}
+  .cur{display:flex;align-items:center;gap:10px}
+  .cur-badge{width:40px;height:40px;border-radius:12px;background:linear-gradient(135deg,#0EA5E9,#6366F1);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;color:#fff}
+  .cur-name{font-size:12px;color:var(--muted)}
+  .cur-code{font-size:15px;font-weight:500}
+  .val{text-align:right}
+  .val-big{font-size:16px;font-weight:600}
+  .val-sub{font-size:11px;color:var(--muted)}
+  h2{font-size:15px;font-weight:600;margin:16px 0 8px}
+  select,input{background:var(--card2);color:var(--text);border:1px solid var(--border);border-radius:var(--rs);padding:8px 10px;font-size:14px;font-family:'Mitr',sans-serif}
+  .chartbox{position:relative;height:220px}
+  .alert-row{display:grid;grid-template-columns:auto 1fr auto auto;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--border)}
+  .alert-row:last-child{border-bottom:none}
+  .alert-row select,.alert-row input{width:100%}
+  .sw{position:relative;width:44px;height:26px}
+  .sw input{opacity:0;width:0;height:0}
+  .slider{position:absolute;inset:0;background:#475569;border-radius:999px;transition:.2s;cursor:pointer}
+  .slider:before{content:"";position:absolute;width:20px;height:20px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.2s}
+  .sw input:checked+.slider{background:var(--up)}
+  .sw input:checked+.slider:before{transform:translateX(18px)}
+  .save{width:100%;background:linear-gradient(135deg,#0EA5E9,#6366F1);color:#fff;border:none;border-radius:var(--rs);padding:13px;font-size:15px;font-weight:500;margin-top:12px;cursor:pointer}
+  .save:active{transform:scale(.99)}
+  .hint{font-size:11px;color:var(--muted);margin-top:8px;line-height:1.5}
+  .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%) translateY(80px);background:#0EA5E9;color:#fff;padding:10px 18px;border-radius:999px;font-size:13px;transition:.3s;opacity:0}
+  .toast.show{transform:translateX(-50%) translateY(0);opacity:1}
+  .status{font-size:11px;padding:3px 9px;border-radius:999px;background:#334155;color:var(--muted)}
+  .status.on{background:rgba(34,197,94,.15);color:var(--up)}
+  .status.err{background:rgba(239,68,68,.15);color:var(--down)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <div class="title">💱 Smart FX Tracker</div>
+    <div class="status" id="status">กำลังโหลด...</div>
+  </div>
+  <div class="sub">
+    <span id="updated">—</span>
+    <button class="btn" onclick="loadRates(true)">↻ รีเฟรช</button>
+  </div>
+
+  <div class="card" id="ratesCard">
+    <div id="ratesList" style="text-align:center;color:var(--muted);padding:20px 0">กำลังโหลดอัตราแลกเปลี่ยน...</div>
+  </div>
+
+  <h2>📈 กราฟย้อนหลัง</h2>
+  <div class="card">
+    <div style="display:flex;gap:8px;margin-bottom:10px">
+      <select id="chartCur" style="flex:1"></select>
+      <select id="chartRange" style="flex:1">
+        <option value="7">7 วัน</option>
+        <option value="30" selected>1 เดือน</option>
+        <option value="90">3 เดือน</option>
+        <option value="365">1 ปี</option>
+      </select>
+    </div>
+    <div class="chartbox"><canvas id="fxChart"></canvas></div>
+  </div>
+
+  <h2>🔔 ตั้งเป้าแจ้งเตือน (แจ้งเตือนผ่าน LINE)</h2>
+  <div class="card">
+    <div id="alertList"></div>
+    <button class="save" onclick="saveAlerts()">💾 บันทึกเป้า &amp; แจ้ง Hermes</button>
+    <div class="hint">เลือกสกุลเงิน → เลือก "ขึ้นถึง/ลงถึง" → ใส่ตัวเลขเป้า (บาท) แล้วกดบันทึก<br>ระบบ Hermes จะตรวจทุก 30 นาที และแจ้ง LINE เมื่อแตะเป้า</div>
+  </div>
+
+  <h2>⚙️ ตั้งค่า</h2>
+  <div class="card">
+    <label style="font-size:12px;color:var(--muted)">Web App URL (สำหรับซิงก์เป้าไปยัง Hermes)</label>
+    <input id="backendUrl" type="text" placeholder="https://script.google.com/macros/s/.../exec" style="width:100%;margin-top:6px">
+    <button class="btn" style="margin-top:10px" onclick="saveBackend()">บันทึก URL</button>
+    <div class="hint" id="cfgState">—</div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const CURRENCIES = [
+  {code:'USD', name:'ดอลลาร์สหรัฐ'},
+  {code:'EUR', name:'ยูโร'},
+  {code:'GBP', name:'ปอนด์อังกฤษ'},
+  {code:'JPY', name:'เยนญี่ปุ่น'},
+  {code:'CNY', name:'หยวนจีน'},
+  {code:'KRW', name:'วอนเกาหลีใต้'},
+  {code:'SGD', name:'ดอลลาร์สิงคโปร์'},
+  {code:'HKD', name:'ดอลลาร์ฮ่องกง'},
+  {code:'MYR', name:'ริงกิตมาเลเซีย'}
+];
+const NEW_URL = ''; // ไม่ฝัง URL ไว้ในโค้ดสาธารณะ — ผู้ใช้กรอกเองในหน้าตั้งค่า (เก็บใน localStorage)
+let rates = {};      // code -> THB per 1 unit
+let chart = null;
+
+const $ = id => document.getElementById(id);
+function toast(m){ const t=$('toast'); t.innerText=m; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),2400); }
+function setStatus(txt,cls){ const s=$('status'); s.innerText=txt; s.className='status '+(cls||''); }
+
+// ---------- backend URL ----------
+function backend(){ return ($('backendUrl').value||'').trim() || NEW_URL; }
+function saveBackend(){ localStorage.setItem('fx_backend', $('backendUrl').value.trim()); $('cfgState').innerText='บันทึก URL แล้ว'; toast('บันทึก URL'); }
+function hasBackend(){ return !!backend(); }
+
+// ---------- rates (realtime-ish on open) ----------
+async function loadRates(manual){
+  setStatus('กำลังโหลด...','');
+  try{
+    const r = await fetch('https://open.er-api.com/v6/latest/THB');
+    const d = await r.json();
+    if(d.result!=='success') throw new Error('bad');
+    rates = {};
+    CURRENCIES.forEach(c=>{ const x=d.rates[c.code]; if(x) rates[c.code]=1/x; });
+    $('updated').innerText = 'อัปเดตล่าสุด: '+(d.time_last_update_utc||'—');
+    setStatus('ออนไลน์','on');
+    renderRates();
+    if(manual) toast('รีเฟรชแล้ว');
+    // refresh chart too
+    loadChart();
+  }catch(e){
+    setStatus('ออฟไลน์','err');
+    $('ratesList').innerHTML='<div style="color:#EF4444;padding:16px 0">โหลดไม่สำเร็จ ตรวจสอบอินเทอร์เน็ต</div>';
+  }
+}
+function renderRates(){
+  $('ratesList').innerHTML = CURRENCIES.map(c=>{
+    const v = rates[c.code];
+    const shown = v==null?'—':(v<0.1? v.toFixed(4) : v.toFixed(4));
+    return `<div class="rate-row">
+      <div class="cur">
+        <div class="cur-badge">${c.code}</div>
+        <div><div class="cur-code">1 ${c.code}</div><div class="cur-name">${c.name}</div></div>
+      </div>
+      <div class="val"><div class="val-big">${shown} ฿</div><div class="val-sub">บาท</div></div>
+    </div>`;
+  }).join('');
+}
+
+// ---------- chart (history) ----------
+async function loadChart(){
+  const cur = $('chartCur').value || 'USD';
+  const days = parseInt($('chartRange').value||'30',10);
+  const end = new Date();
+  const start = new Date(Date.now() - days*86400000);
+  const fmt = d => d.toISOString().slice(0,10);
+  try{
+    const r = await fetch(`https://api.frankfurter.dev/v1/${fmt(start)}..${fmt(end)}?base=THB&symbols=${cur}`);
+    const d = await r.json();
+    const rr = d.rates||{};
+    const labels = Object.keys(rr).sort();
+    const data = labels.map(k=>{ const x=rr[k][cur]; return x? (1/x):null; });
+    drawChart(labels, data, cur);
+  }catch(e){ /* leave chart */ }
+}
+function drawChart(labels,data,cur){
+  const ctx=$('fxChart');
+  if(chart) chart.destroy();
+  chart = new Chart(ctx,{
+    type:'line',
+    data:{labels, datasets:[{label:'1 '+cur+' (บาท)', data, borderColor:'#38BDF8', backgroundColor:'rgba(56,189,248,.15)', fill:true, tension:.3, pointRadius:0, borderWidth:2}]},
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{labels:{color:'#94A3B8',font:{size:11}}}},
+      scales:{x:{ticks:{color:'#64748B',font:{size:9},maxTicksLimit:6},grid:{color:'#1E293B'}},
+              y:{ticks:{color:'#64748B',font:{size:10}},grid:{color:'#1E293B'}}}}
+  });
+}
+
+// ---------- alerts ----------
+function renderAlerts(){
+  const saved = getAlerts();
+  $('alertList').innerHTML = CURRENCIES.map(c=>{
+    const a = saved.find(x=>x.cur===c.code)||{cur:c.code,on:false,dir:'up',val:''};
+    return `<div class="alert-row" data-cur="${c.code}">
+      <label class="sw"><input type="checkbox" ${a.on?'checked':''} onchange="this.closest('.alert-row').querySelector('.val').disabled=!this.checked"><span class="slider"></span></label>
+      <div><div class="cur-code">${c.code}</div><div class="cur-name">1 ${c.code} (บาท)</div></div>
+      <select class="dir"><option value="up" ${a.dir==='up'?'selected':''}>ขึ้นถึง ≥</option><option value="down" ${a.dir==='down'?'selected':''}>ลงถึง ≤</option></select>
+      <input class="val" type="number" step="0.0001" value="${a.val}" placeholder="เป้า" ${a.on?'':'disabled'}>
+    </div>`;
+  }).join('');
+}
+function getAlerts(){
+  try{ return JSON.parse(localStorage.getItem('fx_alerts')||'[]'); }catch(e){ return []; }
+}
+function collectAlerts(){
+  const out=[];
+  document.querySelectorAll('.alert-row').forEach(row=>{
+    const on = row.querySelector('input[type=checkbox]').checked;
+    const dir = row.querySelector('.dir').value;
+    const val = parseFloat(row.querySelector('.val').value);
+    if(on && !isNaN(val)) out.push({cur:row.dataset.cur, dir, val});
+  });
+  return out;
+}
+function saveAlerts(){
+  const alerts = collectAlerts();
+  localStorage.setItem('fx_alerts', JSON.stringify(alerts));
+  const cfg = {updatedAt:new Date().toISOString(), alerts};
+  // push to backend (fire-and-forget, Apps Script CORS pattern)
+  const url = backend();
+  if(!url){ $('cfgState').innerText='⚠️ ยังไม่ได้ใส่ Web App URL — เป้าถูกบันทึกในเครื่องแล้ว แต่ยังไม่ส่งให้ Hermes'; toast('บันทึกในเครื่องแล้ว (ยังไม่ซิงก์)'); return; }
+  const rec = {action:'add', data:{id:'fxalert_'+Date.now(), type:'fx_conf', category:'fx', amount:0, note:JSON.stringify(cfg), createdAt:new Date().toISOString()}};
+  try{
+    fetch(url,{method:'POST', mode:'no-cors', headers:{'Content-Type':'application/json'}, body:JSON.stringify(rec)});
+    $('cfgState').innerText = 'บันทึกเป้า '+alerts.length+' รายการ · ส่งให้ Hermes แล้ว ('+new Date().toLocaleTimeString('th-TH')+')';
+    toast('บันทึกเป้า '+alerts.length+' รายการ');
+  }catch(e){ $('cfgState').innerText='ส่งไม่สำเร็จ: '+e.message; toast('ส่งไม่สำเร็จ'); }
+}
+
+// ---------- init ----------
+(function init(){
+  $('chartCur').innerHTML = CURRENCIES.map(c=>`<option value="${c.code}">${c.code} — ${c.name}</option>`).join('');
+  $('backendUrl').value = localStorage.getItem('fx_backend') || NEW_URL;
+  renderAlerts();
+  loadRates(false);
+  $('chartCur').addEventListener('change', loadChart);
+  $('chartRange').addEventListener('change', loadChart);
+  // auto refresh every 60s (realtime-ish when open)
+  setInterval(()=>loadRates(false), 60000);
+})();
+if('serviceWorker' in navigator){ window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{})); }
+</script>
+</body>
+</html>
