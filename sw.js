@@ -1,8 +1,16 @@
+// Smart FX Tracker — service worker (fx-v2)
+// เข้ามาหน้าแอปแบบสดเสมอ (no-store) เพื่อให้ UI อัปเดตถึงมือถือทันที
 self.addEventListener('install', e => self.skipWaiting());
-self.addEventListener('activate', e => self.clients.claim());
+self.addEventListener('activate', e => {
+  e.waitUntil((async () => {
+    const keys = await caches.keys();
+    await Promise.all(keys.map(k => caches.delete(k)));
+    await self.clients.claim();
+  })());
+});
 self.addEventListener('fetch', e => {
-  if (e.request.method !== 'GET') return;
-  const u = e.request.url;
-  if (u.includes('open.er-api') || u.includes('frankfurter')) return; // always live
-  e.respondWith(fetch(e.request).catch(()=>caches.match(e.request)));
+  const req = e.request;
+  if (req.destination === 'document' || req.mode === 'navigate') {
+    e.respondWith(fetch(req, { cache: 'no-store' }).catch(() => caches.match(req)));
+  }
 });
