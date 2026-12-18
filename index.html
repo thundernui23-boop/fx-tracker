@@ -102,12 +102,12 @@
   </div>
   <div class="sub">
     <span id="updated">—</span>
-    <button class="btn" onclick="loadRates(true)">↻ รีเฟรช</button>
+    <button class="btn" onclick="refreshAll()">↻ รีเฟรช</button>
   </div>
 
   <div class="card" id="ratesCard">
     <div id="ratesList" style="text-align:center;color:var(--muted);padding:20px 0">กำลังโหลดอัตราแลกเปลี่ยน...</div>
-    <div class="hint" style="margin-top:8px">รับซื้อ = ร้านรับซื้อเงินตราต่างประเทศจากคุณ · ขาย = ร้านขายเงินตราให้คุณ · กลาง = เรตกลางตลาด<br>(ราคาซื้อ/ขายอ้างอิงร้านแลกเงินชั้นนำในไทย · thairate.com)</div>
+    <div class="hint" style="margin-top:8px">รับซื้อ = ร้านรับซื้อเงินตราต่างประเทศจากคุณ · ขาย = ร้านขายเงินตราให้คุณ · กลาง = เรตกลางตลาด<br>(ราคาจากร้านแลกเงินชั้นนำในไทย · thairate.com) <span id="bsAt" style="color:var(--accent)"></span></div>
   </div>
 
   <h2>📈 กราฟย้อนหลัง</h2>
@@ -164,6 +164,7 @@ const CURRENCIES = [
 const NEW_URL = ''; // ไม่ฝัง URL ไว้ในโค้ดสาธารณะ — ผู้ใช้กรอกเองในหน้าตั้งค่า (เก็บใน localStorage)
 let rates = {};      // code -> THB per 1 unit (ราคากลาง)
 let ratesBS = {};    // code -> {buy, sell} ราคารับซื้อ/ขาย (จากร้านแลกเงินไทย)
+let ratesBSAt = '';  // เวลาอัปเดตของราคาซื้อ/ขาย
 let chart = null;
 
 const $ = id => document.getElementById(id);
@@ -181,6 +182,8 @@ async function forceUpdate(){
   }catch(e){}
   location.reload();
 }
+
+function refreshAll(){ loadRates(true); loadBuySell(); }
 
 // ---------- theme (light / dark) ----------
 function applyTheme(light){
@@ -257,7 +260,7 @@ async function loadBuySell(){
         reqs.push(
           fetch(`https://api.thairate.com/v1/best.json?cur=${c.code}&side=${side}&limit=1`)
             .then(r=>r.json())
-            .then(d=>({cur:c.code, side, rate:(d.results && d.results[0] && d.results[0].rate!=null) ? d.results[0].rate : null}))
+            .then(d=>{ if(d && d.generatedAt) ratesBSAt = d.generatedAt; return {cur:c.code, side, rate:(d.results && d.results[0] && d.results[0].rate!=null) ? d.results[0].rate : null}; })
             .catch(()=>({cur:c.code, side, rate:null}))
         );
       });
@@ -265,6 +268,8 @@ async function loadBuySell(){
     const all = await Promise.all(reqs);
     all.forEach(x=>{ ratesBS[x.cur] = ratesBS[x.cur] || {}; ratesBS[x.cur][x.side] = x.rate; });
     renderRates();
+    const at = document.getElementById('bsAt');
+    if(at && ratesBSAt){ const d=new Date(ratesBSAt); at.innerText = 'อัปเดตราคาซื้อ/ขาย: '+d.toLocaleString('th-TH',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit'}); }
   }catch(e){}
 }
 
@@ -391,7 +396,7 @@ function saveAlerts(){
   renderAlerts();
   loadRates(false);
   loadBuySell();
-  setInterval(loadBuySell, 600000); // ทุก 10 นาที
+  setInterval(()=>{ if(!document.hidden) loadBuySell(); }, 120000); // ซื้อ/ขาย ทุก 2 นาที
   $('chartCur').addEventListener('change', loadChart);
   $('chartRange').addEventListener('change', loadChart);
   // auto refresh every 60s (realtime-ish when open)
