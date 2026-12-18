@@ -110,7 +110,7 @@
   <div class="sub">
     <span id="updated">—</span>
     <span style="display:flex;align-items:center;gap:6px">
-      <span id="verTag" style="font-size:10px;color:var(--muted)">v7</span>
+      <span id="verTag" style="font-size:10px;color:var(--muted)">v8</span>
       <button class="btn" onclick="refreshAll()">↻ รีเฟรช</button>
     </span>
   </div>
@@ -342,13 +342,13 @@ function renderAlerts(){
       </div>
       <div class="ai-line">
         <span class="ai-lbl up">▲ ขึ้น</span>
-        <div class="inp-wrap"><input class="upPct" type="number" step="0.1" inputmode="decimal" placeholder="0" oninput="applyPctLive(this,'${c.code}','up')"><span class="unit">%</span></div>
+        <div class="inp-wrap"><input class="upPct" type="number" step="0.1" inputmode="decimal" placeholder="0" oninput="applyPctLive(this,'${c.code}','up')" onchange="applyPctNotify(this,'${c.code}','up')"><span class="unit">%</span></div>
         <span class="ai-arrow">→</span>
         <div class="inp-wrap"><input class="up" type="number" step="0.0001" inputmode="decimal" value="${up?up.val:''}" placeholder="เป้า"><span class="unit">฿</span></div>
       </div>
       <div class="ai-line">
         <span class="ai-lbl down">▼ ลง</span>
-        <div class="inp-wrap"><input class="downPct" type="number" step="0.1" inputmode="decimal" placeholder="0" oninput="applyPctLive(this,'${c.code}','down')"><span class="unit">%</span></div>
+        <div class="inp-wrap"><input class="downPct" type="number" step="0.1" inputmode="decimal" placeholder="0" oninput="applyPctLive(this,'${c.code}','down')" onchange="applyPctNotify(this,'${c.code}','down')"><span class="unit">%</span></div>
         <span class="ai-arrow">→</span>
         <div class="inp-wrap"><input class="down" type="number" step="0.0001" inputmode="decimal" value="${dn?dn.val:''}" placeholder="เป้า"><span class="unit">฿</span></div>
       </div>
@@ -385,7 +385,19 @@ function computePct(item, cur, dir){
 function applyPctLive(el, cur, dir){
   const item = el.closest('.alert-item');
   const v = computePct(item, cur, dir);
-  if(v != null) item.querySelector(dir==='up'?'.up':'.down').value = v.toFixed(4);
+  if(v != null){
+    const box = item.querySelector(dir==='up'?'.up':'.down');
+    box.value = v.toFixed(4);
+    box.style.transition='background .15s'; box.style.background='rgba(34,197,94,.25)';
+    setTimeout(()=>{ box.style.background=''; }, 400);
+  }
+}
+function applyPctNotify(el, cur, dir){
+  const item = el.closest('.alert-item');
+  const v = computePct(item, cur, dir);
+  if(v == null){ toast('กรอกช่อง "ราคา ฿" ก่อนครับ'); return; }
+  item.querySelector(dir==='up'?'.up':'.down').value = v.toFixed(4);
+  toast(`${cur} ${dir==='up'?'▲ขึ้น':'▼ลง'} ${el.value}% = ${v.toFixed(4)} บาท`);
 }
 function applyPct(cur, dir, btn){
   const item = btn.closest('.alert-item');
