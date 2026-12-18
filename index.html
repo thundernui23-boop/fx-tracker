@@ -55,7 +55,8 @@
   .ai-head{display:flex;align-items:baseline;gap:8px;margin-bottom:8px}
   .ai-head .cur-code{font-size:15px;font-weight:600}
   .ai-head .cur-name{font-size:11px;color:var(--muted)}
-  .ai-head .ai-price{margin-left:auto;font-size:12px;color:var(--accent);font-weight:500}
+  .ai-head .ai-price{margin-left:auto;font-size:12px;color:var(--accent);font-weight:500;white-space:nowrap}
+  .ai-base{background:var(--card2);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:4px 6px;font-size:11px;font-family:'Mitr',sans-serif}
   .ai-line{display:grid;grid-template-columns:40px 1fr 46px 14px 1.35fr;gap:6px;align-items:center;margin-bottom:6px}
   .ai-line:last-child{margin-bottom:0}
   .ai-lbl{font-size:11px;font-weight:500}
@@ -130,8 +131,9 @@
     <button class="save" onclick="saveAlerts()">💾 บันทึกเป้า &amp; แจ้ง Hermes</button>
     <div class="hint">
       ตั้งเป้าได้ 2 วิธี:<br>
-      1) <b>ใส่ % แล้วกด "ตั้ง"</b> — ระบบคำนวณให้ เช่น ราคา 100 ใส่ 1% → เป้า 101 บาท<br>
-      2) <b>พิมพ์ตัวเลขเป้า (฿) ตรง ๆ</b><br>
+      1) <b>วิธีคิด %</b> — เลือกอิงราคา (รับซื้อ/ขาย/กลาง) → ใส่ % → กด "ตั้ง" → ระบบคำนวณเป้าให้อัตโนมัติ<br>
+      &nbsp;&nbsp;&nbsp;เช่น USD รับซื้อ 31 บาท ตั้ง 2% → เป้า = 31.62 บาท<br>
+      2) <b>วิธีกำหนดเอง</b> — พิมพ์ตัวเลขเป้า (฿) ตรง ๆ ได้เลย เช่น 32 โดยไม่ต้องกด %<br>
       ▲ = เตือนเมื่อราคาขึ้นถึง · ▼ = เตือนเมื่อราคาลงถึง (ใส่ได้ทั้งสอง — ช่องไหนว่าง = ไม่แจ้งทิศนั้น)<br>
       แล้วกด "💾 บันทึกเป้า &amp; แจ้ง Hermes" · Hermes ตรวจทุก 30 นาที
     </div>
@@ -268,6 +270,7 @@ async function loadBuySell(){
     const all = await Promise.all(reqs);
     all.forEach(x=>{ ratesBS[x.cur] = ratesBS[x.cur] || {}; ratesBS[x.cur][x.side] = x.rate; });
     renderRates();
+    updateAlertPrices();
     const at = document.getElementById('bsAt');
     if(at && ratesBSAt){ const d=new Date(ratesBSAt); at.innerText = 'อัปเดตราคาซื้อ/ขาย: '+d.toLocaleString('th-TH',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit'}); }
   }catch(e){}
@@ -312,7 +315,11 @@ function renderAlerts(){
     return `<div class="alert-item" data-cur="${c.code}">
       <div class="ai-head">
         <span class="cur-code">${c.code}</span>
-        <span class="cur-name">${c.name}</span>
+        <select class="ai-base" onchange="updateAlertPrices()" title="เลือกราคาตั้งต้นสำหรับคิด %">
+          <option value="buy">รับซื้อ</option>
+          <option value="sell">ขาย</option>
+          <option value="mid">กลาง</option>
+        </select>
         <span class="ai-price">—</span>
       </div>
       <div class="ai-line">
@@ -333,16 +340,24 @@ function renderAlerts(){
   }).join('');
   updateAlertPrices();
 }
+function baseRate(cur, type){
+  if(type==='buy'){ const b=ratesBS[cur] && ratesBS[cur].buy; if(b) return b; }
+  if(type==='sell'){ const s=ratesBS[cur] && ratesBS[cur].sell; if(s) return s; }
+  return rates[cur];
+}
 function updateAlertPrices(){
   document.querySelectorAll('.alert-item').forEach(it=>{
-    const p = rates[it.dataset.cur];
+    const cur = it.dataset.cur;
+    const sel = it.querySelector('.ai-base');
+    const p = baseRate(cur, sel ? sel.value : 'mid');
     const el = it.querySelector('.ai-price');
-    if(el) el.innerText = p ? p.toFixed(4)+' ฿' : '—';
+    if(el) el.innerText = p ? Number(p).toFixed(4)+' ฿' : '—';
   });
 }
 function computePct(item, cur, dir){
   const pct = parseFloat(item.querySelector(dir==='up'?'.upPct':'.downPct').value);
-  const base = rates[cur];
+  const sel = item.querySelector('.ai-base');
+  const base = baseRate(cur, sel ? sel.value : 'mid');
   if(isNaN(pct) || !base) return null;
   return dir==='up' ? base*(1+pct/100) : base*(1-pct/100);
 }
