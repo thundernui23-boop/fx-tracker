@@ -57,7 +57,11 @@
   .ai-head .cur-name{font-size:11px;color:var(--muted)}
   .ai-head .ai-price{margin-left:auto;font-size:12px;color:var(--accent);font-weight:500;white-space:nowrap}
   .ai-base{background:var(--card2);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:4px 6px;font-size:11px;font-family:'Mitr',sans-serif}
-  .ai-line{display:grid;grid-template-columns:40px 1fr 46px 14px 1.35fr;gap:6px;align-items:center;margin-bottom:6px}
+  .ai-line{display:grid;grid-template-columns:40px 1fr 16px 1.35fr;gap:6px;align-items:center;margin-bottom:6px}
+  .inp-wrap{position:relative;display:flex;align-items:center}
+  .inp-wrap .unit{position:absolute;right:8px;font-size:11px;color:var(--muted);pointer-events:none}
+  .inp-wrap input{padding-right:22px}
+  .ai-arrow{color:var(--muted);font-size:13px;text-align:center}
   .ai-line:last-child{margin-bottom:0}
   .ai-lbl{font-size:11px;font-weight:500}
   .ai-lbl.up{color:var(--up)}
@@ -131,8 +135,8 @@
     <button class="save" onclick="saveAlerts()">💾 บันทึกเป้า &amp; แจ้ง Hermes</button>
     <div class="hint">
       ตั้งเป้าได้ 2 วิธี:<br>
-      1) <b>วิธีคิด %</b> — เลือกอิงราคา (รับซื้อ/ขาย/กลาง) → ใส่ % → กด "ตั้ง" → ระบบคำนวณเป้าให้อัตโนมัติ<br>
-      &nbsp;&nbsp;&nbsp;เช่น USD รับซื้อ 31 บาท ตั้ง 2% → เป้า = 31.62 บาท<br>
+      1) <b>วิธีคิด %</b> — เลือกอิงราคา (รับซื้อ/ขาย/กลาง) → พิมพ์ตัวเลขในช่อง <b>%</b> (ไม่ต้องพิมพ์เครื่องหมาย %)<br>
+      &nbsp;&nbsp;&nbsp;ระบบจะคิดเป็นเงินใส่ช่อง ฿ ให้ทันที เช่น USD รับซื้อ 31 บาท พิมพ์ 2 → เป้า 31.62 บาท<br>
       2) <b>วิธีกำหนดเอง</b> — พิมพ์ตัวเลขเป้า (฿) ตรง ๆ ได้เลย เช่น 32 โดยไม่ต้องกด %<br>
       ▲ = เตือนเมื่อราคาขึ้นถึง · ▼ = เตือนเมื่อราคาลงถึง (ใส่ได้ทั้งสอง — ช่องไหนว่าง = ไม่แจ้งทิศนั้น)<br>
       แล้วกด "💾 บันทึกเป้า &amp; แจ้ง Hermes" · Hermes ตรวจทุก 30 นาที
@@ -324,17 +328,15 @@ function renderAlerts(){
       </div>
       <div class="ai-line">
         <span class="ai-lbl up">▲ ขึ้น</span>
-        <input class="upPct" type="number" step="0.1" inputmode="decimal" placeholder="%" oninput="applyPctLive(this,'${c.code}','up')">
-        <button class="btn-apply" onclick="applyPct('${c.code}','up',this)">ตั้ง</button>
-        <span class="ai-eq">=</span>
-        <input class="up" type="number" step="0.0001" inputmode="decimal" value="${up?up.val:''}" placeholder="เป้า ฿">
+        <div class="inp-wrap"><input class="upPct" type="number" step="0.1" inputmode="decimal" placeholder="0" oninput="applyPctLive(this,'${c.code}','up')"><span class="unit">%</span></div>
+        <span class="ai-arrow">→</span>
+        <div class="inp-wrap"><input class="up" type="number" step="0.0001" inputmode="decimal" value="${up?up.val:''}" placeholder="เป้า"><span class="unit">฿</span></div>
       </div>
       <div class="ai-line">
         <span class="ai-lbl down">▼ ลง</span>
-        <input class="downPct" type="number" step="0.1" inputmode="decimal" placeholder="%" oninput="applyPctLive(this,'${c.code}','down')">
-        <button class="btn-apply" onclick="applyPct('${c.code}','down',this)">ตั้ง</button>
-        <span class="ai-eq">=</span>
-        <input class="down" type="number" step="0.0001" inputmode="decimal" value="${dn?dn.val:''}" placeholder="เป้า ฿">
+        <div class="inp-wrap"><input class="downPct" type="number" step="0.1" inputmode="decimal" placeholder="0" oninput="applyPctLive(this,'${c.code}','down')"><span class="unit">%</span></div>
+        <span class="ai-arrow">→</span>
+        <div class="inp-wrap"><input class="down" type="number" step="0.0001" inputmode="decimal" value="${dn?dn.val:''}" placeholder="เป้า"><span class="unit">฿</span></div>
       </div>
     </div>`;
   }).join('');
