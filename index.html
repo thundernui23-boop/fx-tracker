@@ -42,6 +42,11 @@
   .val{text-align:right}
   .val-big{font-size:16px;font-weight:600}
   .val-sub{font-size:11px;color:var(--muted)}
+  .bs-line{display:flex;justify-content:flex-end;gap:6px;align-items:baseline;line-height:1.45}
+  .bs-tag{font-size:9px;padding:1px 6px;border-radius:6px;font-weight:500}
+  .bs-tag.buy{background:rgba(34,197,94,.15);color:var(--up)}
+  .bs-tag.sell{background:rgba(239,68,68,.15);color:var(--down)}
+  .bs-num{font-size:15px;font-weight:600;font-variant-numeric:tabular-nums}
   h2{font-size:15px;font-weight:600;margin:16px 0 8px}
   select,input{background:var(--card2);color:var(--text);border:1px solid var(--border);border-radius:var(--rs);padding:8px 10px;font-size:14px;font-family:'Mitr',sans-serif}
   .chartbox{position:relative;height:220px}
@@ -102,6 +107,7 @@
 
   <div class="card" id="ratesCard">
     <div id="ratesList" style="text-align:center;color:var(--muted);padding:20px 0">กำลังโหลดอัตราแลกเปลี่ยน...</div>
+    <div class="hint" style="margin-top:8px">รับซื้อ = ร้านรับซื้อเงินตราต่างประเทศจากคุณ · ขาย = ร้านขายเงินตราให้คุณ · กลาง = เรตกลางตลาด<br>(ราคาซื้อ/ขายอ้างอิงร้านแลกเงินชั้นนำในไทย · thairate.com)</div>
   </div>
 
   <h2>📈 กราฟย้อนหลัง</h2>
@@ -156,7 +162,8 @@ const CURRENCIES = [
   {code:'MYR', name:'ริงกิตมาเลเซีย'}
 ];
 const NEW_URL = ''; // ไม่ฝัง URL ไว้ในโค้ดสาธารณะ — ผู้ใช้กรอกเองในหน้าตั้งค่า (เก็บใน localStorage)
-let rates = {};      // code -> THB per 1 unit
+let rates = {};      // code -> THB per 1 unit (ราคากลาง)
+let ratesBS = {};    // code -> {buy, sell} ราคารับซื้อ/ขาย (จากร้านแลกเงินไทย)
 let chart = null;
 
 const $ = id => document.getElementById(id);
@@ -207,7 +214,7 @@ async function loadRates(manual){
     if(d.result!=='success') throw new Error('bad');
     rates = {};
     CURRENCIES.forEach(c=>{ const x=d.rates[c.code]; if(x) rates[c.code]=1/x; });
-    $('updated').innerText = 'อัปเดตล่าสุด: '+(d.time_last_update_utc||'—');
+    $('updated').innerText = 'ซื้อ/ขาย: ร้านแลกเงินไทย · กลาง: '+(d.time_last_update_utc||'—');
     setStatus('ออนไลน์','on');
     renderRates();
     updateAlertPrices();
@@ -219,18 +226,46 @@ async function loadRates(manual){
     $('ratesList').innerHTML='<div style="color:#EF4444;padding:16px 0">โหลดไม่สำเร็จ ตรวจสอบอินเทอร์เน็ต</div>';
   }
 }
+function fmtBs(v){
+  if(v==null || isNaN(v)) return '—';
+  if(v>=10) return Number(v).toFixed(2);
+  if(v>=1) return Number(v).toFixed(3);
+  return Number(v).toFixed(4);
+}
 function renderRates(){
   $('ratesList').innerHTML = CURRENCIES.map(c=>{
-    const v = rates[c.code];
-    const shown = v==null?'—':(v<0.1? v.toFixed(4) : v.toFixed(4));
+    const mid = rates[c.code];
+    const bs = ratesBS[c.code] || {};
     return `<div class="rate-row">
       <div class="cur">
         <div class="cur-badge">${c.code}</div>
         <div><div class="cur-code">1 ${c.code}</div><div class="cur-name">${c.name}</div></div>
       </div>
-      <div class="val"><div class="val-big">${shown} ฿</div><div class="val-sub">บาท</div></div>
+      <div class="val">
+        <div class="bs-line"><span class="bs-tag buy">รับซื้อ</span><span class="bs-num">${fmtBs(bs.buy)}</span></div>
+        <div class="bs-line"><span class="bs-tag sell">ขาย</span><span class="bs-num">${fmtBs(bs.sell)}</span></div>
+        <div class="val-sub">กลาง ${mid? mid.toFixed(4):'—'}</div>
+      </div>
     </div>`;
   }).join('');
+}
+async function loadBuySell(){
+  try{
+    const reqs = [];
+    CURRENCIES.forEach(c=>{
+      ['buy','sell'].forEach(side=>{
+        reqs.push(
+          fetch(`https://api.thairate.com/v1/best.json?cur=${c.code}&side=${side}&limit=1`)
+            .then(r=>r.json())
+            .then(d=>({cur:c.code, side, rate:(d.results && d.results[0] && d.results[0].rate!=null) ? d.results[0].rate : null}))
+            .catch(()=>({cur:c.code, side, rate:null}))
+        );
+      });
+    });
+    const all = await Promise.all(reqs);
+    all.forEach(x=>{ ratesBS[x.cur] = ratesBS[x.cur] || {}; ratesBS[x.cur][x.side] = x.rate; });
+    renderRates();
+  }catch(e){}
 }
 
 // ---------- chart (history) ----------
@@ -355,6 +390,8 @@ function saveAlerts(){
   $('backendUrl').value = localStorage.getItem('fx_backend') || NEW_URL;
   renderAlerts();
   loadRates(false);
+  loadBuySell();
+  setInterval(loadBuySell, 600000); // ทุก 10 นาที
   $('chartCur').addEventListener('change', loadChart);
   $('chartRange').addEventListener('change', loadChart);
   // auto refresh every 60s (realtime-ish when open)
