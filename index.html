@@ -41,11 +41,21 @@
   h2{font-size:15px;font-weight:600;margin:16px 0 8px}
   select,input{background:var(--card2);color:var(--text);border:1px solid var(--border);border-radius:var(--rs);padding:8px 10px;font-size:14px;font-family:'Mitr',sans-serif}
   .chartbox{position:relative;height:220px}
-  .alert-row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;align-items:end;padding:9px 0;border-bottom:1px solid var(--border)}
-  .alert-row:last-child{border-bottom:none}
-  .alert-row .field label{display:block;font-size:10px;color:var(--muted);margin-bottom:3px}
-  .alert-row input{width:100%}
-  .alert-row .alc{padding-bottom:8px}
+  .alert-item{border:1px solid var(--border);border-radius:12px;padding:10px 11px;margin-bottom:8px}
+  .alert-item:last-child{margin-bottom:0}
+  .ai-head{display:flex;align-items:baseline;gap:8px;margin-bottom:8px}
+  .ai-head .cur-code{font-size:15px;font-weight:600}
+  .ai-head .cur-name{font-size:11px;color:var(--muted)}
+  .ai-head .ai-price{margin-left:auto;font-size:12px;color:var(--accent);font-weight:500}
+  .ai-line{display:grid;grid-template-columns:40px 1fr 46px 14px 1.35fr;gap:6px;align-items:center;margin-bottom:6px}
+  .ai-line:last-child{margin-bottom:0}
+  .ai-lbl{font-size:11px;font-weight:500}
+  .ai-lbl.up{color:var(--up)}
+  .ai-lbl.down{color:var(--down)}
+  .ai-eq{color:var(--muted);font-size:12px;text-align:center}
+  .ai-line input{width:100%;padding:7px 6px;font-size:13px}
+  .btn-apply{background:var(--card2);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:7px 0;font-size:12px;cursor:pointer}
+  .btn-apply:active{transform:scale(.97)}
   .sw{position:relative;width:44px;height:26px}
   .sw input{opacity:0;width:0;height:0}
   .slider{position:absolute;inset:0;background:#475569;border-radius:999px;transition:.2s;cursor:pointer}
@@ -95,7 +105,13 @@
   <div class="card">
     <div id="alertList"></div>
     <button class="save" onclick="saveAlerts()">💾 บันทึกเป้า &amp; แจ้ง Hermes</button>
-    <div class="hint">ใส่ตัวเลขในช่อง <b>▲ ขึ้นถึง ≥</b> = เตือนเมื่อราคาขึ้นถึง และ/หรือช่อง <b>▼ ลงถึง ≤</b> = เตือนเมื่อราคาลงถึง (ใส่ได้ทั้งสองช่อง — ช่องไหนว่าง = ไม่แจ้งทิศนั้น)<br>แล้วกดบันทึก · Hermes ตรวจทุก 30 นาที และแจ้ง LINE เมื่อแตะเป้า</div>
+    <div class="hint">
+      ตั้งเป้าได้ 2 วิธี:<br>
+      1) <b>ใส่ % แล้วกด "ตั้ง"</b> — ระบบคำนวณให้ เช่น ราคา 100 ใส่ 1% → เป้า 101 บาท<br>
+      2) <b>พิมพ์ตัวเลขเป้า (฿) ตรง ๆ</b><br>
+      ▲ = เตือนเมื่อราคาขึ้นถึง · ▼ = เตือนเมื่อราคาลงถึง (ใส่ได้ทั้งสอง — ช่องไหนว่าง = ไม่แจ้งทิศนั้น)<br>
+      แล้วกด "💾 บันทึกเป้า &amp; แจ้ง Hermes" · Hermes ตรวจทุก 30 นาที
+    </div>
   </div>
 
   <h2>⚙️ ตั้งค่า</h2>
@@ -159,6 +175,7 @@ async function loadRates(manual){
     $('updated').innerText = 'อัปเดตล่าสุด: '+(d.time_last_update_utc||'—');
     setStatus('ออนไลน์','on');
     renderRates();
+    updateAlertPrices();
     if(manual) toast('รีเฟรชแล้ว');
     // refresh chart too
     loadChart();
@@ -216,19 +233,62 @@ function renderAlerts(){
   $('alertList').innerHTML = CURRENCIES.map(c=>{
     const up = saved.find(x=>x.cur===c.code && x.dir==='up');
     const dn = saved.find(x=>x.cur===c.code && x.dir==='down');
-    return `<div class="alert-row" data-cur="${c.code}">
-      <div class="alc"><div class="cur-code">${c.code}</div><div class="cur-name">${c.name}</div></div>
-      <div class="field"><label>▲ ขึ้นถึง ≥</label><input class="up" type="number" step="0.0001" inputmode="decimal" value="${up?up.val:''}" placeholder="ว่าง=ไม่แจ้ง"></div>
-      <div class="field"><label>▼ ลงถึง ≤</label><input class="down" type="number" step="0.0001" inputmode="decimal" value="${dn?dn.val:''}" placeholder="ว่าง=ไม่แจ้ง"></div>
+    return `<div class="alert-item" data-cur="${c.code}">
+      <div class="ai-head">
+        <span class="cur-code">${c.code}</span>
+        <span class="cur-name">${c.name}</span>
+        <span class="ai-price">—</span>
+      </div>
+      <div class="ai-line">
+        <span class="ai-lbl up">▲ ขึ้น</span>
+        <input class="upPct" type="number" step="0.1" inputmode="decimal" placeholder="%" oninput="applyPctLive(this,'${c.code}','up')">
+        <button class="btn-apply" onclick="applyPct('${c.code}','up',this)">ตั้ง</button>
+        <span class="ai-eq">=</span>
+        <input class="up" type="number" step="0.0001" inputmode="decimal" value="${up?up.val:''}" placeholder="เป้า ฿">
+      </div>
+      <div class="ai-line">
+        <span class="ai-lbl down">▼ ลง</span>
+        <input class="downPct" type="number" step="0.1" inputmode="decimal" placeholder="%" oninput="applyPctLive(this,'${c.code}','down')">
+        <button class="btn-apply" onclick="applyPct('${c.code}','down',this)">ตั้ง</button>
+        <span class="ai-eq">=</span>
+        <input class="down" type="number" step="0.0001" inputmode="decimal" value="${dn?dn.val:''}" placeholder="เป้า ฿">
+      </div>
     </div>`;
   }).join('');
+  updateAlertPrices();
+}
+function updateAlertPrices(){
+  document.querySelectorAll('.alert-item').forEach(it=>{
+    const p = rates[it.dataset.cur];
+    const el = it.querySelector('.ai-price');
+    if(el) el.innerText = p ? p.toFixed(4)+' ฿' : '—';
+  });
+}
+function computePct(item, cur, dir){
+  const pct = parseFloat(item.querySelector(dir==='up'?'.upPct':'.downPct').value);
+  const base = rates[cur];
+  if(isNaN(pct) || !base) return null;
+  return dir==='up' ? base*(1+pct/100) : base*(1-pct/100);
+}
+function applyPctLive(el, cur, dir){
+  const item = el.closest('.alert-item');
+  const v = computePct(item, cur, dir);
+  if(v != null) item.querySelector(dir==='up'?'.up':'.down').value = v.toFixed(4);
+}
+function applyPct(cur, dir, btn){
+  const item = btn.closest('.alert-item');
+  const v = computePct(item, cur, dir);
+  const pct = parseFloat(item.querySelector(dir==='up'?'.upPct':'.downPct').value);
+  if(v == null){ toast('รอโหลดราคาปัจจุบันก่อน หรือใส่ %'); return; }
+  item.querySelector(dir==='up'?'.up':'.down').value = v.toFixed(4);
+  toast(`${cur} ${dir==='up'?'▲ขึ้น':'▼ลง'} ${pct}% = ${v.toFixed(4)} ฿`);
 }
 function getAlerts(){
   try{ return JSON.parse(localStorage.getItem('fx_alerts')||'[]'); }catch(e){ return []; }
 }
 function collectAlerts(){
   const out=[];
-  document.querySelectorAll('.alert-row').forEach(row=>{
+  document.querySelectorAll('.alert-item').forEach(row=>{
     const cur = row.dataset.cur;
     const up = parseFloat(row.querySelector('.up').value);
     const dn = parseFloat(row.querySelector('.down').value);
