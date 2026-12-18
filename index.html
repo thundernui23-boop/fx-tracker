@@ -57,6 +57,8 @@
   .ai-head .cur-name{font-size:11px;color:var(--muted)}
   .ai-head .ai-price{margin-left:auto;font-size:12px;color:var(--accent);font-weight:500;white-space:nowrap}
   .ai-base{background:var(--card2);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:4px 6px;font-size:11px;font-family:'Mitr',sans-serif}
+  .ai-base-wrap{margin-left:auto;width:118px}
+  .ai-base-wrap input{padding:5px 20px 5px 8px;font-size:12px;text-align:right}
   .ai-line{display:grid;grid-template-columns:40px 1fr 16px 1.35fr;gap:6px;align-items:center;margin-bottom:6px}
   .inp-wrap{position:relative;display:flex;align-items:center}
   .inp-wrap .unit{position:absolute;right:8px;font-size:11px;color:var(--muted);pointer-events:none}
@@ -108,7 +110,7 @@
   <div class="sub">
     <span id="updated">—</span>
     <span style="display:flex;align-items:center;gap:6px">
-      <span id="verTag" style="font-size:10px;color:var(--muted)">v6</span>
+      <span id="verTag" style="font-size:10px;color:var(--muted)">v7</span>
       <button class="btn" onclick="refreshAll()">↻ รีเฟรช</button>
     </span>
   </div>
@@ -218,15 +220,24 @@ function saveBackend(){ localStorage.setItem('fx_backend', $('backendUrl').value
 function hasBackend(){ return !!backend(); }
 
 // ---------- rates (realtime-ish on open) ----------
+async function fetchMid(){
+  const tries = [
+    ['https://open.er-api.com/v6/latest/THB', d => (d && d.result==='success') ? {rates:d.rates, at:d.time_last_update_utc} : null],
+    ['https://api.frankfurter.dev/v1/latest?base=THB', d => (d && d.rates) ? {rates:d.rates, at:(d.date||'')} : null]
+  ];
+  for(const [url, parse] of tries){
+    try{ const r = await fetch(url); const d = await r.json(); const p = parse(d); if(p && p.rates) return p; }catch(e){}
+  }
+  return null;
+}
 async function loadRates(manual){
   setStatus('กำลังโหลด...','');
   try{
-    const r = await fetch('https://open.er-api.com/v6/latest/THB');
-    const d = await r.json();
-    if(d.result!=='success') throw new Error('bad');
+    const d = await fetchMid();
+    if(!d) throw new Error('no source');
     rates = {};
     CURRENCIES.forEach(c=>{ const x=d.rates[c.code]; if(x) rates[c.code]=1/x; });
-    $('updated').innerText = 'ซื้อ/ขาย: ร้านแลกเงินไทย · กลาง: '+(d.time_last_update_utc||'—');
+    $('updated').innerText = 'ซื้อ/ขาย: ร้านแลกเงินไทย · กลาง: '+(d.at||'—');
     setStatus('ออนไลน์','on');
     renderRates();
     updateAlertPrices();
@@ -322,12 +333,12 @@ function renderAlerts(){
     return `<div class="alert-item" data-cur="${c.code}">
       <div class="ai-head">
         <span class="cur-code">${c.code}</span>
-        <select class="ai-base" onchange="updateAlertPrices()" title="เลือกราคาตั้งต้นสำหรับคิด %">
+        <select class="ai-base" onchange="onBaseChange(this)" title="เลือกราคาตั้งต้นสำหรับคิด %">
           <option value="buy">รับซื้อ</option>
           <option value="sell">ขาย</option>
           <option value="mid">กลาง</option>
         </select>
-        <span class="ai-price">—</span>
+        <div class="inp-wrap ai-base-wrap"><input class="ai-base-price" type="number" step="0.0001" inputmode="decimal" placeholder="ราคา" title="ราคาตั้งต้น (แก้เองได้)"><span class="unit">฿</span></div>
       </div>
       <div class="ai-line">
         <span class="ai-lbl up">▲ ขึ้น</span>
@@ -345,24 +356,29 @@ function renderAlerts(){
   }).join('');
   updateAlertPrices();
 }
-function baseRate(cur, type){
+function liveBase(cur, type){
   if(type==='buy'){ const b=ratesBS[cur] && ratesBS[cur].buy; if(b) return b; }
   if(type==='sell'){ const s=ratesBS[cur] && ratesBS[cur].sell; if(s) return s; }
   return rates[cur];
 }
+function onBaseChange(sel){
+  const it = sel.closest('.alert-item');
+  const inp = it.querySelector('.ai-base-price');
+  if(inp) inp.dataset.edited = '';
+  updateAlertPrices();
+}
 function updateAlertPrices(){
   document.querySelectorAll('.alert-item').forEach(it=>{
-    const cur = it.dataset.cur;
-    const sel = it.querySelector('.ai-base');
-    const p = baseRate(cur, sel ? sel.value : 'mid');
-    const el = it.querySelector('.ai-price');
-    if(el) el.innerText = p ? Number(p).toFixed(4)+' ฿' : '—';
+    const inp = it.querySelector('.ai-base-price');
+    if(!inp || inp.dataset.edited === '1') return;
+    const v = liveBase(it.dataset.cur, it.querySelector('.ai-base').value);
+    if(v) inp.value = Number(v).toFixed(4);
   });
 }
 function computePct(item, cur, dir){
   const pct = parseFloat(item.querySelector(dir==='up'?'.upPct':'.downPct').value);
-  const sel = item.querySelector('.ai-base');
-  const base = baseRate(cur, sel ? sel.value : 'mid');
+  let base = parseFloat(item.querySelector('.ai-base-price').value);
+  if(isNaN(base)) base = liveBase(cur, item.querySelector('.ai-base').value);
   if(isNaN(pct) || !base) return null;
   return dir==='up' ? base*(1+pct/100) : base*(1-pct/100);
 }
