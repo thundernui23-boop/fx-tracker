@@ -110,7 +110,7 @@
   <div class="sub">
     <span id="updated">—</span>
     <span style="display:flex;align-items:center;gap:6px">
-      <span id="verTag" style="font-size:10px;color:var(--muted)">v9</span>
+      <span id="verTag" style="font-size:10px;color:var(--muted)">v10</span>
       <button class="btn" onclick="refreshAll()">↻ รีเฟรช</button>
     </span>
   </div>
@@ -344,13 +344,13 @@ function renderAlerts(){
         <span class="ai-lbl up">▲ ขึ้น</span>
         <div class="inp-wrap"><input class="upPct" type="number" step="0.1" inputmode="decimal" placeholder="0" oninput="applyPctLive(this,'${c.code}','up')" onchange="applyPctNotify(this,'${c.code}','up')"><span class="unit">%</span></div>
         <span class="ai-arrow">→</span>
-        <div class="inp-wrap"><input class="up" type="number" step="0.0001" inputmode="decimal" value="${up?up.val:''}" placeholder="เป้า"><span class="unit">฿</span></div>
+        <div class="inp-wrap"><input class="up" type="number" step="0.0001" inputmode="decimal" value="${up?up.val:''}" placeholder="เป้า" oninput="clearPct(this)"><span class="unit">฿</span></div>
       </div>
       <div class="ai-line">
         <span class="ai-lbl down">▼ ลง</span>
         <div class="inp-wrap"><input class="downPct" type="number" step="0.1" inputmode="decimal" placeholder="0" oninput="applyPctLive(this,'${c.code}','down')" onchange="applyPctNotify(this,'${c.code}','down')"><span class="unit">%</span></div>
         <span class="ai-arrow">→</span>
-        <div class="inp-wrap"><input class="down" type="number" step="0.0001" inputmode="decimal" value="${dn?dn.val:''}" placeholder="เป้า"><span class="unit">฿</span></div>
+        <div class="inp-wrap"><input class="down" type="number" step="0.0001" inputmode="decimal" value="${dn?dn.val:''}" placeholder="เป้า" oninput="clearPct(this)"><span class="unit">฿</span></div>
       </div>
     </div>`;
   }).join('');
@@ -375,6 +375,12 @@ function updateAlertPrices(){
     if(v) inp.value = Number(v).toFixed(4);
   });
   recomputeAllPct();
+}
+function clearPct(el){
+  const line = el.closest('.ai-line');
+  if(!line) return;
+  const p = line.querySelector('.upPct, .downPct');
+  if(p) p.value = '';
 }
 function recomputeAllPct(){
   document.querySelectorAll('.alert-item').forEach(it=>{
@@ -457,6 +463,7 @@ function saveAlerts(){
   loadRates(false);
   loadBuySell();
   setInterval(()=>{ if(!document.hidden) loadBuySell(); }, 120000); // ซื้อ/ขาย ทุก 2 นาที
+  setInterval(()=>{ if(!document.hidden) recomputeAllPct(); }, 500); // คิด % ให้เสมอ
   $('chartCur').addEventListener('change', loadChart);
   $('chartRange').addEventListener('change', loadChart);
   // auto refresh every 60s (realtime-ish when open)
