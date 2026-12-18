@@ -67,8 +67,8 @@
   .ai-arrow{color:var(--muted);font-size:13px;text-align:center}
   .ai-line:last-child{margin-bottom:0}
   .ai-lbl{font-size:11px;font-weight:500}
-  .ai-lbl.up{color:var(--up)}
-  .ai-lbl.down{color:var(--down)}
+  .ai-lbl.up-lbl{color:var(--up)}
+  .ai-lbl.down-lbl{color:var(--down)}
   .ai-eq{color:var(--muted);font-size:12px;text-align:center}
   .ai-line input{width:100%;padding:7px 6px;font-size:13px}
   .btn-apply{background:var(--card2);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:7px 0;font-size:12px;cursor:pointer}
@@ -111,7 +111,7 @@
   <div class="sub">
     <span id="updated">—</span>
     <span style="display:flex;align-items:center;gap:6px">
-      <span id="verTag" style="font-size:10px;color:var(--muted)">v11</span>
+      <span id="verTag" style="font-size:10px;color:var(--muted)">v12</span>
       <button class="btn" onclick="refreshAll()">↻ รีเฟรช</button>
     </span>
   </div>
@@ -343,13 +343,13 @@ function renderAlerts(){
         <div class="inp-wrap ai-base-wrap"><input class="ai-base-price" type="number" step="0.0001" inputmode="decimal" placeholder="ราคา" title="ราคาตั้งต้น (แก้เองได้)"><span class="unit">฿</span></div>
       </div>
       <div class="ai-line">
-        <span class="ai-lbl up">▲ ขึ้น</span>
+        <span class="ai-lbl up-lbl">▲ ขึ้น</span>
         <div class="inp-wrap"><input class="upPct" type="number" step="0.1" inputmode="decimal" placeholder="0" oninput="applyPctLive(this,'${c.code}','up')" onchange="applyPctNotify(this,'${c.code}','up')"><span class="unit">%</span></div>
         <span class="ai-arrow">→</span>
         <div class="inp-wrap"><input class="up" type="number" step="0.0001" inputmode="decimal" value="${up?up.val:''}" placeholder="เป้า" oninput="clearPct(this)"><span class="unit">฿</span></div>
       </div>
       <div class="ai-line">
-        <span class="ai-lbl down">▼ ลง</span>
+        <span class="ai-lbl down-lbl">▼ ลง</span>
         <div class="inp-wrap"><input class="downPct" type="number" step="0.1" inputmode="decimal" placeholder="0" oninput="applyPctLive(this,'${c.code}','down')" onchange="applyPctNotify(this,'${c.code}','down')"><span class="unit">%</span></div>
         <span class="ai-arrow">→</span>
         <div class="inp-wrap"><input class="down" type="number" step="0.0001" inputmode="decimal" value="${dn?dn.val:''}" placeholder="เป้า" oninput="clearPct(this)"><span class="unit">฿</span></div>
@@ -391,7 +391,7 @@ function recomputeAllPct(){
       const p = it.querySelector(dir==='up'?'.upPct':'.downPct');
       if(!p || p.value === '') return;
       const v = computePct(it, cur, dir);
-      if(v != null) it.querySelector(dir==='up'?'.up':'.down').value = v.toFixed(4);
+      if(v != null) it.querySelector(dir==='up'?'input.up':'input.down').value = v.toFixed(4);
     });
   });
 }
@@ -406,7 +406,7 @@ function applyPctLive(el, cur, dir){
   const item = el.closest('.alert-item');
   const v = computePct(item, cur, dir);
   if(v != null){
-    const box = item.querySelector(dir==='up'?'.up':'.down');
+    const box = item.querySelector(dir==='up'?'input.up':'input.down');
     box.value = v.toFixed(4);
     box.style.transition='background .15s'; box.style.background='rgba(34,197,94,.25)';
     setTimeout(()=>{ box.style.background=''; }, 400);
@@ -416,7 +416,7 @@ function applyPctNotify(el, cur, dir){
   const item = el.closest('.alert-item');
   const v = computePct(item, cur, dir);
   if(v == null){ toast('กรอกช่อง "ราคา ฿" ก่อนครับ'); return; }
-  item.querySelector(dir==='up'?'.up':'.down').value = v.toFixed(4);
+  item.querySelector(dir==='up'?'input.up':'input.down').value = v.toFixed(4);
   toast(`${cur} ${dir==='up'?'▲ขึ้น':'▼ลง'} ${el.value}% = ${v.toFixed(4)} บาท`);
 }
 function applyPct(cur, dir, btn){
@@ -424,7 +424,7 @@ function applyPct(cur, dir, btn){
   const v = computePct(item, cur, dir);
   const pct = parseFloat(item.querySelector(dir==='up'?'.upPct':'.downPct').value);
   if(v == null){ toast('รอโหลดราคาปัจจุบันก่อน หรือใส่ %'); return; }
-  item.querySelector(dir==='up'?'.up':'.down').value = v.toFixed(4);
+  item.querySelector(dir==='up'?'input.up':'input.down').value = v.toFixed(4);
   toast(`${cur} ${dir==='up'?'▲ขึ้น':'▼ลง'} ${pct}% = ${v.toFixed(4)} ฿`);
 }
 function getAlerts(){
@@ -434,8 +434,8 @@ function collectAlerts(){
   const out=[];
   document.querySelectorAll('.alert-item').forEach(row=>{
     const cur = row.dataset.cur;
-    const up = parseFloat(row.querySelector('.up').value);
-    const dn = parseFloat(row.querySelector('.down').value);
+    const up = parseFloat(row.querySelector('input.up').value);
+    const dn = parseFloat(row.querySelector('input.down').value);
     if(!isNaN(up)) out.push({cur, dir:'up', val:up});
     if(!isNaN(dn)) out.push({cur, dir:'down', val:dn});
   });
