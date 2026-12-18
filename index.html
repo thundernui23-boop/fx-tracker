@@ -110,7 +110,7 @@
   <div class="sub">
     <span id="updated">—</span>
     <span style="display:flex;align-items:center;gap:6px">
-      <span id="verTag" style="font-size:10px;color:var(--muted)">v8</span>
+      <span id="verTag" style="font-size:10px;color:var(--muted)">v9</span>
       <button class="btn" onclick="refreshAll()">↻ รีเฟรช</button>
     </span>
   </div>
@@ -373,6 +373,18 @@ function updateAlertPrices(){
     if(!inp || inp.dataset.edited === '1') return;
     const v = liveBase(it.dataset.cur, it.querySelector('.ai-base').value);
     if(v) inp.value = Number(v).toFixed(4);
+  });
+  recomputeAllPct();
+}
+function recomputeAllPct(){
+  document.querySelectorAll('.alert-item').forEach(it=>{
+    const cur = it.dataset.cur;
+    ['up','down'].forEach(dir=>{
+      const p = it.querySelector(dir==='up'?'.upPct':'.downPct');
+      if(!p || p.value === '') return;
+      const v = computePct(it, cur, dir);
+      if(v != null) it.querySelector(dir==='up'?'.up':'.down').value = v.toFixed(4);
+    });
   });
 }
 function computePct(item, cur, dir){
