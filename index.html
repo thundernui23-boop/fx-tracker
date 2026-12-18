@@ -20,6 +20,10 @@
     --up:#22C55E; --down:#EF4444; --accent:#38BDF8; --accent2:#818CF8; --border:#334155;
     --r:16px; --rs:10px;
   }
+  body.light{
+    --bg:#F1F5F9; --card:#FFFFFF; --card2:#F1F5F9; --text:#0F172A; --muted:#64748B;
+    --up:#16A34A; --down:#DC2626; --accent:#0284C7; --accent2:#4F46E5; --border:#E2E8F0;
+  }
   *{box-sizing:border-box;margin:0;padding:0;font-family:'Mitr',sans-serif;-webkit-tap-highlight-color:transparent}
   body{background:var(--bg);color:var(--text);min-height:100vh;padding-bottom:24px}
   .wrap{max-width:480px;margin:0 auto;padding:14px}
@@ -70,13 +74,26 @@
   .status{font-size:11px;padding:3px 9px;border-radius:999px;background:#334155;color:var(--muted)}
   .status.on{background:rgba(34,197,94,.15);color:var(--up)}
   .status.err{background:rgba(239,68,68,.15);color:var(--down)}
+  .head-right{display:flex;align-items:center;gap:8px}
+  .tsw{position:relative;width:52px;height:28px;flex:0 0 auto}
+  .tsw input{opacity:0;width:0;height:0}
+  .tslider{position:absolute;inset:0;background:#475569;border:1px solid var(--border);border-radius:999px;transition:.2s;cursor:pointer}
+  .tslider:before{content:"🌙";position:absolute;width:22px;height:22px;left:3px;top:2px;background:#fff;border-radius:50%;transition:.2s;display:flex;align-items:center;justify-content:center;font-size:12px;line-height:1}
+  .tsw input:checked+.tslider{background:#FDE68A}
+  .tsw input:checked+.tslider:before{content:"☀️";transform:translateX(24px)}
 </style>
 </head>
 <body>
 <div class="wrap">
   <div class="head">
     <div class="title">💱 Smart FX Tracker</div>
-    <div class="status" id="status">กำลังโหลด...</div>
+    <div class="head-right">
+      <span class="status" id="status">กำลังโหลด...</span>
+      <label class="tsw" title="สลับโหมด มืด / สว่าง">
+        <input type="checkbox" id="themeSwitch" onchange="toggleTheme(this.checked)">
+        <span class="tslider"></span>
+      </label>
+    </div>
   </div>
   <div class="sub">
     <span id="updated">—</span>
@@ -158,6 +175,24 @@ async function forceUpdate(){
   location.reload();
 }
 
+// ---------- theme (light / dark) ----------
+function applyTheme(light){
+  document.body.classList.toggle('light', !!light);
+  const sw = document.getElementById('themeSwitch');
+  if(sw) sw.checked = !!light;
+}
+function toggleTheme(isLight){
+  localStorage.setItem('fx_theme', isLight ? 'light' : 'dark');
+  applyTheme(isLight);
+  if(typeof loadChart === 'function') loadChart(); // redraw chart with new colours
+}
+function chartColors(){
+  const light = document.body.classList.contains('light');
+  return light
+    ? {line:'#0284C7', fill:'rgba(2,132,199,.12)', legend:'#64748B', tick:'#64748B', grid:'#E2E8F0'}
+    : {line:'#38BDF8', fill:'rgba(56,189,248,.15)', legend:'#94A3B8', tick:'#64748B', grid:'#1E293B'};
+}
+
 // ---------- backend URL ----------
 function backend(){ return ($('backendUrl').value||'').trim() || NEW_URL; }
 function saveBackend(){ localStorage.setItem('fx_backend', $('backendUrl').value.trim()); $('cfgState').innerText='บันทึก URL แล้ว'; toast('บันทึก URL'); }
@@ -216,14 +251,15 @@ async function loadChart(){
 }
 function drawChart(labels,data,cur){
   const ctx=$('fxChart');
+  const cc = chartColors();
   if(chart) chart.destroy();
   chart = new Chart(ctx,{
     type:'line',
-    data:{labels, datasets:[{label:'1 '+cur+' (บาท)', data, borderColor:'#38BDF8', backgroundColor:'rgba(56,189,248,.15)', fill:true, tension:.3, pointRadius:0, borderWidth:2}]},
+    data:{labels, datasets:[{label:'1 '+cur+' (บาท)', data, borderColor:cc.line, backgroundColor:cc.fill, fill:true, tension:.3, pointRadius:0, borderWidth:2}]},
     options:{responsive:true,maintainAspectRatio:false,
-      plugins:{legend:{labels:{color:'#94A3B8',font:{size:11}}}},
-      scales:{x:{ticks:{color:'#64748B',font:{size:9},maxTicksLimit:6},grid:{color:'#1E293B'}},
-              y:{ticks:{color:'#64748B',font:{size:10}},grid:{color:'#1E293B'}}}}
+      plugins:{legend:{labels:{color:cc.legend,font:{size:11}}}},
+      scales:{x:{ticks:{color:cc.tick,font:{size:9},maxTicksLimit:6},grid:{color:cc.grid}},
+              y:{ticks:{color:cc.tick,font:{size:10}},grid:{color:cc.grid}}}}
   });
 }
 
@@ -314,6 +350,7 @@ function saveAlerts(){
 
 // ---------- init ----------
 (function init(){
+  applyTheme(localStorage.getItem('fx_theme') === 'light');
   $('chartCur').innerHTML = CURRENCIES.map(c=>`<option value="${c.code}">${c.code} — ${c.name}</option>`).join('');
   $('backendUrl').value = localStorage.getItem('fx_backend') || NEW_URL;
   renderAlerts();
